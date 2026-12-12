@@ -16,7 +16,7 @@ export function httpError(status: number): Error {
 }
 
 interface CompletionPayload {
-  error?: { code?: number };
+  error?: { code?: number | string };
   content?: { type: string; text?: string }[];
   message?: { content?: string };
   choices?: { delta?: { content?: string }; message?: { content?: string }; finish_reason?: string }[];
@@ -24,10 +24,11 @@ interface CompletionPayload {
 
 function chatgptError(status: number, code?: string): Error {
   if (status === 429 || status === 402 || code === 'subscription_sharing_usage_limit_exceeded') {
-    return new ProviderError('ChatGPT plan usage limit reached. Open Manage ChatGPT usage.');
+    return new ProviderError('ChatGPT usage limit reached. Open Manage ChatGPT usage to review your plan or Tab Sorter limit.');
   }
   if (status === 401) return new ProviderError('Connect or renew your ChatGPT session in Tab Sorter settings.');
-  if (status === 403 || code === 'subscription_sharing_usage_unavailable' || code === 'subscription_sharing_user_not_eligible') {
+  if (code === 'subscription_sharing_usage_unavailable') return new ProviderError('ChatGPT could not check plan usage. Try again shortly.');
+  if (status === 403 || code === 'subscription_sharing_user_not_eligible') {
     return new ProviderError('ChatGPT plan access is unavailable. Check the local pairing code and your account in Tab Sorter settings.');
   }
   if (status === 400) return new ProviderError('Check that your selected ChatGPT model is still available in Settings.');
@@ -62,7 +63,8 @@ export async function readCompletion(response: Response, provider: ProviderKind,
     if (!payload || typeof payload !== 'object') throw new ProviderError('Provider sent an invalid response stream.');
     if (provider === 'chatgpt') {
       if (payload.type === 'response.failed' || payload.type === 'response.incomplete' || payload.type === 'error' || payload.error) {
-        throw chatgptError(502, payload.response?.error?.code ?? payload.code);
+        const code = payload.response?.error?.code ?? payload.error?.code ?? payload.code;
+        throw chatgptError(502, typeof code === 'string' ? code : undefined);
       }
       if (payload.type === 'response.output_text.delta' && typeof payload.delta === 'string') output += payload.delta;
       if (output.length > MAX_TEXT_LENGTH) throw new ProviderError('ChatGPT returned an oversized response.');

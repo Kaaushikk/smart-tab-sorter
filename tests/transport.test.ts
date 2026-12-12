@@ -78,6 +78,28 @@ describe('empty OpenRouter responses', () => {
   });
 });
 
+describe('ChatGPT streamed failures', () => {
+  it.each([
+    { type: 'error', error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'private diagnostic' } },
+    { type: 'error', code: 'subscription_sharing_usage_limit_exceeded' },
+    { type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } },
+  ])('reports usage limits from $type without retrying the request', async event => {
+    const wire = 'data: ' + JSON.stringify(event) + '\n\n';
+    const fetchMock = vi.fn().mockResolvedValue(response([wire]));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = createProvider({ ...DEFAULTS, provider: 'chatgpt', chatgptKey: 'a'.repeat(43), chatgptModel: 'test-model' });
+    await expect(validatedCall(provider, 'JSON only', {}, value => value)).rejects.toThrow(
+      'ChatGPT usage limit reached. Open Manage ChatGPT usage to review your plan or Tab Sorter limit.',
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('treats an unavailable usage check as a temporary failure', async () => {
+    const wire = 'data: ' + JSON.stringify({ type: 'error', error: { code: 'subscription_sharing_usage_unavailable' } }) + '\n\n';
+    await expect(readCompletion(response([wire]), 'chatgpt')).rejects.toThrow('ChatGPT could not check plan usage. Try again shortly.');
+  });
+});
+
 describe('slow requests and cleanup', () => {
   it('allows generation past 25 seconds once headers arrive and stops its activity timer', async () => {
     vi.useFakeTimers();

@@ -4,6 +4,10 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Fixed in v0.2.14
+
+- Show the actual ChatGPT usage-limit message when an error arrives inside the response stream.
+
 ### Fixed in v0.2.13
 
 - Renew a rejected ChatGPT session through **Continue with ChatGPT** by correctly reporting when the saved session needs authorization.
