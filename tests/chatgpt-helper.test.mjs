@@ -117,6 +117,36 @@ it('requires pairing and a verified OAuth callback, then streams grouping throug
   }
 });
 
+it.each([401, 503])('reports expired-session renewal rejected with %s without losing the saved account', async status => {
+  const directory = await mkdtemp(join(tmpdir(), 'tab-sorter-chatgpt-'));
+  const file = join(directory, 'chatgpt.json');
+  const original = {
+    key: 'synthetic-pairing-code', active: client,
+    profiles: { [client]: {
+      clientId: client, label: 'Test account', subject: 'test-subject', scope,
+      accessToken: 'fake-access', refreshToken: 'fake-refresh', expires: Date.now() - 60_000,
+    } },
+  };
+  await writeFile(file, JSON.stringify(original));
+  const fetcher = vi.fn(async () => globalThis.Response.json({}, { status }));
+  const { origin, key, server } = await startHelper({ directory, port: 0, fetcher });
+  try {
+    const result = await (await globalThis.fetch(origin + '/status', { headers: { Authorization: 'Bearer ' + key } })).json();
+    expect(result).toMatchObject({
+      connected: status !== 401, active: client, models: [],
+      accounts: [{ id: client, label: 'Test account · 1' }],
+      message: 'OpenAI could not authorize this session. Continue with ChatGPT to try again.',
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(JSON.parse(await readFile(file, 'utf8')).profiles).toEqual(original.profiles);
+    expect(JSON.stringify(result)).not.toMatch(/fake-access|fake-refresh/);
+  } finally {
+    await new Promise(done => server.close(done));
+    await rm(file, { force: true });
+    await rmdir(directory);
+  }
+});
+
 it('upgrades the host identifier of an existing helper without changing its pairing code', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'tab-sorter-chatgpt-'));
   const file = join(directory, 'chatgpt.json');

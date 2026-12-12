@@ -4,6 +4,10 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Fixed in v0.2.13
+
+- Renew a rejected ChatGPT session through **Continue with ChatGPT** by correctly reporting when the saved session needs authorization.
+
 ### Fixed in v0.2.12
 
 - Offer to reload Tab Sorter if an older background worker rejects a sleep command.

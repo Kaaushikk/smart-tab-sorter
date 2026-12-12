@@ -172,13 +172,14 @@ export async function startHelper({ directory, port = PORT, fetcher = globalThis
       if (req.method === 'GET' && url.pathname === '/status') {
         const current = profile();
         const accounts = Object.values(data.profiles).map((p, index) => ({ id: p.clientId, label: p.label + ' · ' + (index + 1) }));
-        let items = [], message = authMessage;
+        let items = [], message = authMessage, connected = !!current?.accessToken;
         try {
           if (current?.accessToken) items = await models(await session());
         } catch (error) {
+          if (error instanceof BridgeError && [401, 403].includes(error.status)) connected = false;
           message = error instanceof BridgeError ? error.message : 'Could not load your ChatGPT models. Check the connection and try again.';
         }
-        return reply(res, 200, { active: data.active, connected: !!current?.accessToken, accounts, models: items, message, signIn });
+        return reply(res, 200, { active: data.active, connected, accounts, models: items, message, signIn });
       }
       if (req.method === 'POST' && url.pathname === '/signin') {
         const id = url.searchParams.get('account');

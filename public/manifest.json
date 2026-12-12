@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tab Sorter",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "Organize this window into native tab groups, locally or with your chosen AI provider.",
   "minimum_chrome_version": "120",
   "incognito": "not_allowed",
