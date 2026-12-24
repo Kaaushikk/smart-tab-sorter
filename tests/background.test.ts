@@ -96,6 +96,19 @@ it('unloads only the selected group and rechecks membership immediately before u
   expect(mock.api.tabs.discard).toHaveBeenCalledExactlyOnceWith(1);
 });
 
+it('confirms sleeping state after unloading and reports tabs that immediately wake again', async () => {
+  mock.api.tabs.discard.mockImplementation(async id => {
+    const current = mock.tabs.find(tab => tab.id === id)!;
+    current.discarded = id === 1;
+    return { ...current, discarded: true };
+  });
+  expect(await send({ type: 'sleep', scope: 'selected', tabIds: [1, 2], windowId: 1 })).toMatchObject({
+    discarded: 1, skipped: 1, message: expect.stringContaining('1 woke up again'),
+  });
+  expect(mock.tabs.find(tab => tab.id === 1)?.discarded).toBe(true);
+  expect(mock.tabs.find(tab => tab.id === 2)?.discarded).toBe(false);
+});
+
 it('unloads selected tabs and rejects selections from another window', async () => {
   expect(await send({ type: 'sleep', scope: 'selected', tabIds: [1, 3], windowId: 1 })).toMatchObject({ discarded: 2 });
   expect(mock.api.tabs.discard.mock.calls.map(([id]) => id)).toEqual([1, 3]);

@@ -64,7 +64,7 @@ export async function sleepTabs(command: MemoryCommand): Promise<MemoryResult> {
   if (onlyIdle && target.some(tab => !tab.discarded && !isIdle(tab, now))) {
     throw new Error('This group has a recently used or protected tab. Review it before putting it to sleep.');
   }
-  let discarded = 0, alreadySleeping = 0, keptAwake = 0;
+  let discarded = 0, alreadySleeping = 0, keptAwake = 0, reloaded = 0;
   for (const before of target) {
     if (before.id === undefined) continue;
     if (before.discarded) {
@@ -88,16 +88,22 @@ export async function sleepTabs(command: MemoryCommand): Promise<MemoryResult> {
         continue;
       }
       const result = await chrome.tabs.discard(before.id);
-      if (result?.discarded) discarded++;
+      if (result?.discarded) {
+        const after = await chrome.tabs.get(before.id);
+        if (after.windowId !== before.windowId || after.url !== before.url) continue;
+        if (after.discarded) discarded++;
+        else reloaded++;
+      }
     } catch {
       // A tab can close, move, or become ineligible while this request is running.
     }
   }
   const skipped = target.length - discarded;
-  const unavailable = skipped - alreadySleeping - keptAwake;
+  const unavailable = skipped - alreadySleeping - keptAwake - reloaded;
   const windowCount = allWindows ? new Set(target.map(tab => tab.windowId)).size : 0;
   const scope = allWindows ? ` across ${windowCount} regular window${windowCount === 1 ? '' : 's'}` : '';
   const breakdown = [`${discarded} newly asleep`, `${alreadySleeping} already asleep`, `${keptAwake} kept awake`];
+  if (reloaded) breakdown.push(`${reloaded} woke up again`);
   if (unavailable) breakdown.push(`${unavailable} could not unload`);
   return {
     discarded, skipped,

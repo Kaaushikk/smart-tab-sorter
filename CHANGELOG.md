@@ -4,6 +4,10 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Fixed in v0.4.1
+
+- Recheck each unloaded tab against fresh browser state before counting it as asleep. Report pages that immediately wake again.
+
 ### Added in v0.4.0
 
 - Group tabs locally by topic using title and URL-path keywords, plus repeated subjects discovered in titles.
