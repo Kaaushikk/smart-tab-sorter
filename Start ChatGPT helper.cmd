@@ -1,5 +1,5 @@
 @echo off
 pushd "%~dp0"
-node scripts\chatgpt-helper.mjs
+node scripts\setup-chatgpt.mjs
 if errorlevel 1 pause
 popd

@@ -1,12 +1,13 @@
 {
   "name": "tab-sorter",
-  "version": "0.2.14",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Private, window-scoped native tab groups for Chromium browsers",
   "license": "MIT",
   "scripts": {
     "chatgpt": "node scripts/chatgpt-helper.mjs",
+    "chatgpt:setup": "node scripts/setup-chatgpt.mjs",
     "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",

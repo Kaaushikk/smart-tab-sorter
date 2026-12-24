@@ -17,7 +17,8 @@ async function waitFor<T>(read: () => Promise<T | undefined>, signal: AbortSigna
   throw new Error('Setup timed out. Start again when you’re ready.');
 }
 
-export function chatgptSettings(savedKey: string, savedModel: string, activate: (key: string, model: string) => Promise<void>) {
+export function chatgptSettings(savedKey: string, savedModel: string, activate: (key: string, model: string) => Promise<void>,
+  readyMessage = 'Connected. Return to Tab Sorter and choose Organize tabs.') {
   const panel = el('div', undefined, 'stack');
   const status = el('p', '', 'muted'); status.setAttribute('role', 'status');
   const key = el('input'), model = el('select'), account = el('select');
@@ -131,7 +132,7 @@ export function chatgptSettings(savedKey: string, savedModel: string, activate: 
       render(result);
       if (!ready) throw new Error(result.message ?? 'This account has no available models. Check your ChatGPT plan.');
       await activate(pairingCode, model.value);
-      status.textContent = 'Ready. Open the Tab Sorter popup and click Suggest groupings.';
+      status.textContent = readyMessage;
       await confirmPlan();
     } catch (error) {
       if (signal.aborted) status.textContent = 'Setup cancelled. You can continue later.';
@@ -147,6 +148,6 @@ export function chatgptSettings(savedKey: string, savedModel: string, activate: 
   const advanced = el('details');
   advanced.append(el('summary', 'Advanced connection settings'), field('Local pairing code', key), field('ChatGPT account', account),
     changeAccount, check, disconnect, field('ChatGPT model', model), usage);
-  panel.append(el('p', 'Use your ChatGPT plan for grouping suggestions. On Windows, open Start ChatGPT helper.cmd from the Tab Sorter folder and keep it running.'), controls, status, advanced);
+  panel.append(el('p', 'Connect once to use your ChatGPT plan. On Windows, run Start ChatGPT helper.cmd once to enable automatic startup.'), controls, status, advanced);
   return { panel, key, model, refresh, isReady: () => ready };
 }

@@ -30,6 +30,8 @@ Possible destinations are OpenAI for ChatGPT plan usage, Anthropic's API, the Op
 
 When you choose **Continue with ChatGPT**, you sign in directly with OpenAI and approve plan usage. The helper stores the account label, registration, and sign-in tokens in a file under your OS user profile. The browser stores a separate local pairing code. **Sign out** clears the selected account's local tokens and attempts to revoke its session. You can also disconnect access in ChatGPT settings. Uninstalling the extension alone does not remove the helper's local file.
 
+On Windows, running **Start ChatGPT helper.cmd** enables a task named **Tab Sorter ChatGPT helper** under the current user. It starts the helper at Windows sign-in. To disable it, run `node scripts/setup-chatgpt.mjs --remove` from the project folder.
+
 The provider's own privacy, retention, training, geographic processing, and billing policies govern the data it receives. Choosing a local Ollama URL sends requests to that local server; Tab Sorter cannot control any additional behavior configured in that server or model runtime.
 
 ## Permissions

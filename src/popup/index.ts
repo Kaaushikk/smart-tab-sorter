@@ -7,6 +7,7 @@ import type { AiCommand, AiJob, Command, MemoryResult, Response, Strategy, Windo
 
 const root = document.querySelector<HTMLElement>('#app')!; root.className = 'popup';
 let windowId: number, state: WindowState, selected: Strategy | undefined, busy = false;
+let resultsVisible = false;
 let activeAi: { id: string; startedAt: number; resumed: boolean; cancelling: boolean } | undefined;
 let progressTimer: ReturnType<typeof setInterval> | undefined, polling = false;
 const status = el('div', undefined, 'status'); status.role = 'status'; status.setAttribute('aria-live', 'polite'); status.hidden = true;
@@ -19,19 +20,18 @@ const aiSuggestions = el('section', undefined, 'ai-suggestions'), aiCards = el('
 aiSuggestions.hidden = true;
 aiSuggestions.append(el('h2', 'Suggested groupings'), aiCards);
 const localCards = el('div', undefined, 'stack'), history = el('section'), presets = el('div', undefined, 'row');
+const results = el('section', undefined, 'stack');
+results.hidden = true;
 const instruction = el('textarea'); instruction.placeholder = 'Group by website, separate work from entertainment…'; instruction.maxLength = 2000; instruction.setAttribute('aria-label', 'Custom grouping instruction');
 const refine = el('input'); refine.placeholder = 'Refine this plan…'; refine.maxLength = 2000; refine.setAttribute('aria-label', 'Refine selected grouping');
 const scope = el('div', 'Current window', 'scope');
-const providerHint = el('p', 'Local strategies always work without an API key.', 'muted');
-const suggestButton = button('✦ Suggest groupings', async () => {
-  if (state?.settings.provider === 'none') {
-    await chrome.tabs.create({ url: chrome.runtime.getURL('options.html#chatgpt') });
-    return;
-  }
-  await runAi({ type: 'suggest', windowId });
-}, 'primary wide');
+const providerHint = el('div', undefined, 'row connection-hint');
+const connect = button('Connect ChatGPT', connectChatGPT, 'text-button');
+const suggestButton = button('Organize tabs', organize, 'primary wide');
 const apply = button('Apply grouping', () => run(async () => { if (!selected) return; const result = await send<{message:string}>({ type: 'apply', windowId, strategy: selected }); selected = undefined; show(result.message); await reload(); }), 'primary');
 const refinement = el('div', undefined, 'stack'); refinement.hidden = true;
+const toolbar = el('div', undefined, 'toolbar row');
+toolbar.hidden = true;
 const memory = memoryPanel(command => run(async () => {
   const result = await send<MemoryResult>({ ...command, windowId });
   showSleep(result.message);
@@ -49,6 +49,20 @@ async function send<T>(command: Command): Promise<T> {
   const r = await chrome.runtime.sendMessage(command) as Response<T>;
   if (!r?.ok) throw new Error(r && !r.ok ? r.error : 'The background worker disconnected. Reopen the popup and check Undo history.');
   return r.value;
+}
+async function connectChatGPT(): Promise<void> {
+  await chrome.windows.create({ url: chrome.runtime.getURL('connect.html'), type: 'popup', width: 440, height: 640 });
+}
+async function organize(): Promise<void> {
+  if (busy) return;
+  resultsVisible = true;
+  selected = state.strategies.find(plan => plan.groups.length > 1) ?? state.strategies.find(plan => plan.groups.length);
+  renderStrategies();
+  if (state.settings.provider === 'none') {
+    show(selected ? 'Review the groups, then apply.' : 'No tabs are available to group.');
+    return;
+  }
+  await runAi({ type: 'suggest', windowId });
 }
 function show(message: string, error = false, target = status): void {
   target.hidden = false;
@@ -105,9 +119,11 @@ async function pollProgress(): Promise<void> {
     busy = true; locks();
     try {
       await reload();
-      if (job.selectedId) { selected = state.strategies.find(s => s.id === job.selectedId); renderStrategies(); }
+      resultsVisible = true;
+      selected = state.strategies.find(s => s.id === job.selectedId) ?? state.strategies.find(s => s.id.startsWith('ai:'));
+      renderStrategies();
       if (job.status === 'succeeded') show(selected ? 'Preview ready. Review it before applying.' : suggestionMessage());
-      else show(job.error ?? 'The AI request did not complete.', job.status === 'failed');
+      else showAiError(job.error ?? 'The AI request did not complete.');
     } catch { show('The AI request ended, but the popup could not reload its preview. Reopen it to check the result.', true); }
     finally { busy = false; locks(); }
   } catch {
@@ -131,18 +147,30 @@ async function cancelRequest(): Promise<void> {
 function suggestionMessage(): string {
   return state.strategies.some(s => s.id.startsWith('ai:')) ? 'Suggestions ready. Choose a strategy to preview.' : 'The model found no distinct AI suggestions. You can still use the local strategies.';
 }
+function showAiError(message: string): void {
+  const localAvailable = state.strategies.some(plan => !plan.id.startsWith('ai:') && plan.groups.length);
+  const reconnectNeeded = message.startsWith('Could not reach the Tab Sorter ChatGPT helper.')
+    || message.startsWith('Connect or renew your ChatGPT session');
+  const explanation = reconnectNeeded ? 'ChatGPT is disconnected. Choose Reconnect to connect again.' : message;
+  show(explanation + (localAvailable ? ' On-device groupings are available below.' : ''), !message.startsWith('AI request cancelled.'));
+  connect.hidden = state.settings.provider !== 'chatgpt' || !reconnectNeeded;
+}
 async function runAi(command: AiCommand): Promise<void> {
   if (busy) return;
   const requestId = crypto.randomUUID();
   beginProgress(requestId, Date.now());
   try {
     const result = await send<{ state: WindowState; selectedId?: string }>({ ...command, requestId });
-    state = result.state; memory.update(state); selected = state.strategies.find(s => s.id === result.selectedId); renderStrategies();
+    state = result.state; memory.update(state);
+    resultsVisible = true;
+    selected = state.strategies.find(s => s.id === result.selectedId)
+      ?? state.strategies.find(s => s.id.startsWith('ai:'))
+      ?? state.strategies.find(s => s.id === selected?.id);
+    renderStrategies();
     if (command.type === 'refine') refine.value = '';
     show(command.type === 'suggest' ? suggestionMessage() : 'Preview ready. Review the groups before applying.');
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'The AI request failed. Try again.';
-    show(message, !message.startsWith('AI request cancelled.'));
+    showAiError(error instanceof Error ? error.message : 'The AI request failed. Try again.');
   } finally { endProgress(); }
 }
 function colorDot(color: string): HTMLElement { const dot = el('span', undefined, 'dot'); dot.dataset.color = color; dot.setAttribute('aria-hidden', 'true'); return dot; }
@@ -155,13 +183,13 @@ function renderStrategies(): void {
     const pick = button('', () => { selected = plan; renderStrategies(); }); pick.setAttribute('aria-pressed', String(selected?.id === plan.id));
     pick.append(el('h3', `${selected?.id === plan.id ? '✓ ' : ''}${plan.label}`), el('small', plan.description));
     const summary = el('div', undefined, 'summary');
-    for (const group of plan.groups) { const pill = el('span', undefined, 'pill'); pill.append(colorDot(group.color), document.createTextNode(`${group.name} · ${group.tabIds.length}`)); summary.append(pill); }
+    if (plan.groups.length) summary.append(el('small', `${plan.groups.length} groups · ${plan.groups.reduce((count, group) => count + group.tabIds.length, 0)} tabs`));
     if (!plan.groups.length) summary.append(el('small', 'No eligible tabs. Existing groups and pinned tabs are kept by default.'));
     pick.append(summary); card.append(pick);
     if (selected?.id === plan.id) {
       const preview = el('div', undefined, 'preview');
       for (const group of plan.groups) {
-        const detail = el('details'), label = el('summary', `${group.name} (${group.tabIds.length})`), list = el('ul'); detail.open = true;
+        const detail = el('details'), label = el('summary', `${group.name} (${group.tabIds.length})`), list = el('ul');
         for (const id of group.tabIds) list.append(el('li', state.tabs.find(t => t.id === id)?.title ?? 'Tab no longer available'));
         detail.append(label, list); preview.append(detail);
       }
@@ -174,6 +202,8 @@ function renderStrategies(): void {
     cards.append(card);
   }
   aiSuggestions.hidden = !aiCards.childElementCount;
+  results.hidden = !resultsVisible;
+  toolbar.hidden = !selected;
   refinement.hidden = !selected; locks();
 }
 function renderHistory(): void {
@@ -202,12 +232,16 @@ function renderHistory(): void {
 async function reload(): Promise<void> {
   state = await send<WindowState>({ type: 'load', windowId });
   memory.update(state);
-  suggestButton.textContent = state.settings.provider === 'none' ? '✦ Set up AI suggestions' : '✦ Suggest groupings';
+  connect.hidden = false;
   if (state.settings.provider === 'chatgpt') {
-    const usage = el('a', 'Manage ChatGPT usage'); usage.href = CHATGPT_USAGE; usage.target = '_blank'; usage.rel = 'noopener';
-    providerHint.replaceChildren('Using ChatGPT plan · ', usage);
+    const usage = el('a', 'Manage usage'); usage.href = CHATGPT_USAGE; usage.target = '_blank'; usage.rel = 'noopener';
+    connect.textContent = 'Reconnect';
+    connect.hidden = true;
+    providerHint.replaceChildren(el('small', 'Using ChatGPT plan'), usage, connect);
   } else {
-    providerHint.textContent = 'Local strategies always work without an API key.';
+    connect.textContent = 'Connect ChatGPT';
+    connect.hidden = state.settings.provider !== 'none';
+    providerHint.replaceChildren(el('small', state.settings.provider === 'none' ? 'On-device grouping' : 'AI suggestions enabled'), connect);
   }
   if (selected) selected = state.strategies.find(s => s.id === selected!.id);
   scope.textContent = `${state.tabs.length} tabs in this window`;
@@ -224,24 +258,34 @@ async function init(): Promise<void> {
   if (current.id === undefined) throw new Error('Open Tab Sorter from a browser window.'); windowId = current.id;
   const header = el('header'), brand = el('div', undefined, 'brand'), logo = el('img'); logo.src = 'icons/48.png'; logo.alt = '';
   const title = el('div'); title.append(el('h1', 'Tab Sorter'), scope); brand.append(logo, title);
-  const settings = button('⚙', () => chrome.runtime.openOptionsPage(), 'icon-button'); settings.setAttribute('aria-label', 'Open settings'); header.append(brand, settings);
+  const more = el('details', undefined, 'more-options');
+  more.append(el('summary', 'More options'));
+  header.append(brand);
   const customLabel = el('label', 'Or tell me how to group your tabs', 'muted'); customLabel.htmlFor = 'instruction'; instruction.id = 'instruction';
-  const customBox = el('div', undefined, 'stack'); customBox.append(customLabel, instruction, button('Preview instruction', custom), presets);
+  const customBox = el('details'); customBox.append(el('summary', 'Give an instruction'), customLabel, instruction, button('Preview instruction', custom), presets, refinement);
   refinement.append(refine, button('Refine preview', () => selected ? runAi({ type: 'refine', windowId, strategy: selected, instruction: refine.value }) : undefined));
   const tools = el('div', undefined, 'row');
   tools.append(button('Ungroup all', () => run(async () => { const r = await send<{message:string}>({ type: 'ungroupAll', windowId }); show(r.message); await reload(); })), button('Collapse all groups', () => run(async () => { await send({ type: 'collapseAll', windowId }); await reload(); show('Groups collapsed.'); })));
-  const toolbar = el('div', undefined, 'toolbar row'); toolbar.append(button('Cancel', () => { selected = undefined; renderStrategies(); status.hidden = true; }), apply);
+  toolbar.append(button('Cancel', () => { selected = undefined; renderStrategies(); status.hidden = true; }), apply);
   const localStrategies = el('section');
-  localStrategies.append(el('h2', 'Local strategies'), localCards);
-  root.append(header, memory.panel, suggestButton, providerHint, status, progressDetails, aiSuggestions, el('hr', undefined, 'divider'), customBox, el('hr', undefined, 'divider'), localStrategies, refinement, toolbar, el('hr', undefined, 'divider'), history, el('hr', undefined, 'divider'), tools);
+  localStrategies.append(el('h2', 'On-device groupings'), localCards);
+  results.append(aiSuggestions, localStrategies);
+  more.append(customBox, history, tools, button('Advanced settings', () => chrome.runtime.openOptionsPage()));
+  root.append(header, suggestButton, providerHint, status, progressDetails, results, toolbar, memory.panel, more);
   instruction.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); void custom(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!apply.disabled) apply.click(); } });
   busy = true; locks();
   const job = await send<AiJob | null>({ type: 'aiStatus', windowId });
-  if (job?.status === 'running') { beginProgress(job.id, job.startedAt, true); showAiProgress(job); return; }
+  if (job?.status === 'running') {
+    await reload();
+    resultsVisible = true;
+    renderStrategies();
+    beginProgress(job.id, job.startedAt, true);
+    showAiProgress(job);
+    return;
+  }
   try {
     await reload();
-    if (job?.status === 'failed' && job.error && Date.now() - job.updatedAt < 60_000) show(job.error, true);
   } finally { busy = false; locks(); }
 }
 void init().catch(e => { endProgress(); root.append(status); show(e instanceof Error ? e.message : 'Unable to open Tab Sorter.', true); });

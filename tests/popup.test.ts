@@ -17,6 +17,9 @@ class ElementStub {
   querySelectorAll(): ElementStub[] { return []; }
   get childElementCount(): number { return this.children.filter(node => typeof node !== 'string').length; }
   get text(): string { return this.textContent + this.children.map(child => typeof child === 'string' ? child : child.text).join(''); }
+  get elements(): ElementStub[] {
+    return [this, ...this.children.flatMap(child => typeof child === 'string' ? [] : child.elements)];
+  }
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -36,8 +39,10 @@ it.each(['none', 'chatgpt'] as const)('opens the popup with %s settings after lo
   await import('../src/popup/index');
   await vi.waitFor(() => expect(root.text).toContain('0 tabs in this window'));
   expect(root.text).toContain('Sleep tabs across all windows');
-  expect(root.text).toContain(provider === 'none' ? 'Set up AI suggestions' : 'Suggest groupings');
-  expect(root.text).toContain(provider === 'chatgpt' ? 'Using ChatGPT plan · Manage ChatGPT usage' : 'Local strategies always work');
+  expect(root.text).toContain('Organize tabs');
+  expect(root.text).toContain(provider === 'chatgpt' ? 'Using ChatGPT planManage usage' : 'On-device grouping');
+  const results = root.elements.find(node => node.tag === 'section' && node.text.includes('On-device groupings'));
+  expect(results?.hidden).toBe(true);
 });
 
 it.each(['success', 'older worker'] as const)('shows the %s result inside Free memory', async outcome => {
@@ -100,15 +105,46 @@ it('shows returned AI groupings below the suggest button and above local strateg
   vi.stubGlobal('chrome', { windows: { getCurrent: async () => ({ id: 1 }) }, runtime: { sendMessage } });
   await import('../src/popup/index');
   await vi.waitFor(() => expect(root.text).toContain('By website'));
-  const elements = root.children.filter((node): node is ElementStub => typeof node !== 'string');
-  const buttonIndex = elements.findIndex(node => node.tag === 'button' && node.text.includes('Suggest groupings'));
-  const resultsIndex = elements.findIndex(node => node.text === 'Suggested groupings');
-  const localIndex = elements.findIndex(node => node.text.startsWith('Local strategiesBy website'));
+  const elements = root.elements;
+  const buttonIndex = elements.findIndex(node => node.tag === 'button' && node.text === 'Organize tabs');
+  const resultsIndex = elements.findIndex(node => node.tag === 'section' && node.text === 'Suggested groupings');
+  const localIndex = elements.findIndex(node => node.tag === 'section' && node.text.startsWith('On-device groupingsBy website'));
   expect(elements[resultsIndex].hidden).toBe(true);
   elements[buttonIndex].click();
-  await vi.waitFor(() => expect(elements[resultsIndex].text).toContain('By topicReading · 1'));
+  await vi.waitFor(() => expect(elements[resultsIndex].text).toContain('By topic'));
+  expect(elements[resultsIndex].text).toContain('Reading (1)');
   expect(elements[resultsIndex].hidden).toBe(false);
   expect(resultsIndex).toBeGreaterThan(buttonIndex);
   expect(localIndex).toBeGreaterThan(resultsIndex);
   expect(elements[localIndex].text).not.toContain('By topic');
+});
+
+it.each([
+  { error: 'Could not reach the Tab Sorter ChatGPT helper. Start it and check the connection in Settings.', reconnect: true },
+  { error: 'ChatGPT usage limit reached. Open Manage ChatGPT usage to review your plan or Tab Sorter limit.', reconnect: false },
+])('keeps local previews usable and offers reconnection only when needed ($reconnect)', async ({ error, reconnect }) => {
+  vi.resetModules();
+  const root = new ElementStub('main');
+  vi.stubGlobal('document', {
+    querySelector: () => root, createElement: (tag: string) => new ElementStub(tag), addEventListener: () => {},
+  });
+  const plan: Strategy = { id: 'website', label: 'By website', description: 'On device', groups: [{ name: 'Reading', color: 'blue', tabIds: [1] }] };
+  const state = { tabs: [], groups: [], strategies: [plan], snapshots: [], settings: { ...DEFAULTS, provider: 'chatgpt' } };
+  const openOptionsPage = vi.fn(), create = vi.fn();
+  const sendMessage = vi.fn(async (command: Command) => command.type === 'suggest'
+    ? { ok: false, error }
+    : { ok: true, value: command.type === 'aiStatus' ? null : state });
+  vi.stubGlobal('chrome', { windows: { getCurrent: async () => ({ id: 1 }), create }, runtime: { sendMessage, openOptionsPage } });
+  await import('../src/popup/index');
+  await vi.waitFor(() => expect(root.text).toContain('0 tabs in this window'));
+  const organize = root.elements.find(node => node.tag === 'button' && node.text === 'Organize tabs')!;
+  organize.click();
+  await vi.waitFor(() => expect(root.text).toContain('On-device groupings are available below.'));
+  const results = root.elements.find(node => node.tag === 'section' && node.text.includes('On-device groupings'))!;
+  expect(results.hidden).toBe(false);
+  const apply = root.elements.find(node => node.tag === 'button' && node.text === 'Apply grouping')!;
+  expect(apply).toHaveProperty('disabled', false);
+  expect(openOptionsPage).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+  expect(root.elements.find(node => node.tag === 'button' && node.text === 'Reconnect')!.hidden).toBe(!reconnect);
 });

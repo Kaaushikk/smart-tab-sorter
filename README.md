@@ -2,7 +2,7 @@
 
 Organize one browser window into native tab groups. Choose a local strategy, ask your own AI provider for ideas, or describe the groups you want in plain English. Preview every plan before applying it.
 
-**Status:** v0.2.14 personal trial build. Lint, automated tests, and the production build are checked. Manual Chrome/Brave certification and live provider verification are tracked in [compatibility](#browser-compatibility) and [manual tests](docs/MANUAL_TESTS.md).
+**Status:** v0.3.0 personal trial build. Lint, automated tests, and the production build are checked. Manual Chrome/Brave certification and live provider verification are tracked in [compatibility](#browser-compatibility) and [manual tests](docs/MANUAL_TESTS.md).
 
 <!-- Demo GIF placeholder: replace with docs/assets/demo.gif after recording synthetic test tabs. -->
 **Demo GIF:** coming after browser validation. Do not record personal tabs or API keys.
@@ -46,7 +46,9 @@ After rebuilding, click Reload on the extension's card and reopen the popup. Do 
 
 ## Use it
 
-Open **Free memory** at the top of the popup to unload selected tabs, a group, or eligible inactive tabs in the current window. Tabs stay in the tab strip and reload when activated. Active, pinned, audible, already-discarded, browser-internal, and browser-protected tabs are skipped. Unloading can lose unsaved page state, so save work first.
+Choose **Organize tabs** to see grouping previews. On-device groupings appear immediately. A saved AI provider adds suggestions when available. Review the selected plan and choose **Apply grouping**. **More options** contains custom instructions, history, and advanced settings.
+
+Open **Free memory** to unload selected tabs, a group, or eligible inactive tabs in the current window. Tabs stay in the tab strip and reload when activated. Active, pinned, audible, already-discarded, browser-internal, and browser-protected tabs are skipped. Unloading can lose unsaved page state, so save work first.
 
 Choose **Sleep tabs across all windows** to unload eligible pages in every regular window in the current browser profile. The active tab in each window stays loaded, and tabs and groups keep their positions. The result under the buttons shows the total checked across those windows and how many were newly asleep, already asleep, kept awake, or unavailable.
 
@@ -54,9 +56,9 @@ The individual tab list shows whether each page is loaded or sleeping and when i
 
 Right-click a web link, choose **Open link in tab group**, then pick an existing group from the current window. The link opens in a background tab. Create a group first if the menu says there are no groups.
 
-Open Tab Sorter from the window you want to organize. Click a local strategy card to expand its tab preview, then **Apply grouping**. AI is optional. Existing groups and pinned tabs are skipped by default; adjust these choices in Settings.
+Open Tab Sorter from the window you want to organize. Existing groups and pinned tabs are skipped by default. Change this behavior under **More options → Advanced settings**.
 
-Use **Suggest groupings** for AI ideas or type an instruction such as “separate work from entertainment.” Clear instructions such as “group by website” run locally. Complex instructions that merely mention a website use AI. With a selected plan, enter a refinement such as “merge the book groups.” Suggestions, instructions, and refinements never apply automatically.
+Under **More options → Give an instruction**, enter a request such as “separate work from entertainment.” Clear instructions such as “group by website” run locally. Complex instructions that merely mention a website use AI. With a selected plan, enter a refinement such as “merge the book groups.” Review a preview before applying it.
 
 Press **Enter** in the instruction box to preview; **Shift+Enter** adds a newline. **Ctrl+Enter** (or Cmd+Enter on macOS) applies the selected preview. Cancel clears the selection. Tab and Enter work with every control.
 
@@ -76,15 +78,17 @@ Histories of normally closed windows are cleaned on subsequent use. Histories fr
 
 Use an eligible ChatGPT plan with the **ChatGPT plan** provider. This preview uses OpenAI's official browser sign-in and requires the local Tab Sorter helper. No API key is needed.
 
-1. On Windows, double-click **Start ChatGPT helper.cmd** in the project folder. On any supported Node.js installation, you can also run `npm run chatgpt` from the project folder. Keep the helper running while using ChatGPT for grouping.
-2. Click **Set up AI suggestions** in the popup, then **Continue with ChatGPT**. If prompted, grant access to the local helper and click **Allow connection** in the local setup tab.
-3. If the helper already has a connected account, Tab Sorter reuses it. Otherwise, sign in and approve plan usage on OpenAI's page. Tab Sorter saves the provider and chooses a model automatically. Open the popup and try **Suggest groupings**.
+1. On Windows, double-click **Start ChatGPT helper.cmd** once in the project folder, or run `npm run chatgpt:setup`. This installs a task named **Tab Sorter ChatGPT helper** for the current Windows user. It runs quietly at sign-in and restarts after failures. Keep the project in that location, or run setup again after moving it. On other platforms, use `npm run chatgpt`.
+2. Click **Connect ChatGPT** in the popup, then **Continue with ChatGPT** in the small connection window. If prompted, allow local access and approve the browser connection.
+3. If the helper already has a connected account, Tab Sorter reuses it. Otherwise, sign in with OpenAI once. Tab Sorter saves the connection and chooses a model automatically. Close the connection window, reopen Tab Sorter, and choose **Organize tabs**.
+
+To disable automatic startup on Windows, run `node scripts/setup-chatgpt.mjs --remove`. Saved account credentials are retained for later use.
 
 The **Advanced connection settings** section has the manual pairing code, account and model choices, and sign-out controls.
 
 The helper listens only on `127.0.0.1:43128`. Its pairing code authenticates the extension to the helper; OpenAI sign-in tokens stay in a local credential file under your user profile. Tab Sorter applies the same titles-only and excluded-domain settings before sending tab details to OpenAI. Eligible requests use your ChatGPT plan or available credits. Use **Sign out** in Settings to end the local session and **Manage ChatGPT usage** to review limits or revoke access. [OpenAI sign-in documentation](https://developers.openai.com/siwc/token-sharing-open-source).
 
-For other providers, open Settings with the gear button. Choose **OpenRouter**, **Claude API**, or **Local Ollama**, then click **Connect and use**. Tab Sorter finds available models and saves the connection. To change the model, choose it from **Available models** and click **Connect and use** again. **Advanced connection settings** lets you enter a model ID manually. The browser asks for provider access during setup.
+For other providers, open **More options → Advanced settings**. Choose **OpenRouter**, **Claude API**, or **Local Ollama**, then click **Connect and use**. Tab Sorter finds available models and saves the connection. To change the model, choose it from **Available models** and click **Connect and use** again. **Advanced connection settings** lets you enter a model ID manually. The browser asks for provider access during setup.
 
 ### OpenRouter
 

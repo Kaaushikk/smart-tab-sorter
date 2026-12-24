@@ -167,6 +167,7 @@ export async function startHelper({ directory, port = PORT, fetcher = globalThis
       const url = new URL(req.url, origin);
       if (url.origin !== origin) return reply(res, 403, {});
       if (req.method === 'GET' && url.pathname === CALLBACK) return await callback(url, res);
+      if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { service: 'tab-sorter-chatgpt' });
       if (handlePairing(req, res, url, origin)) return;
       if (!permitted(req, data.key)) return reply(res, 403, { message: 'Check the pairing code shown by the Tab Sorter helper.' });
       if (req.method === 'GET' && url.pathname === '/status') {
@@ -235,6 +236,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.error(error.code === 'EADDRINUSE'
       ? 'Port 43128 is already in use. The Tab Sorter helper may already be open.'
       : 'The Tab Sorter helper could not start. Check access to your local profile folder.');
-    process.exitCode = 1;
+    process.exitCode = error.code === 'EADDRINUSE' ? 0 : 1;
   }
 }

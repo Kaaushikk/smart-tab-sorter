@@ -1,4 +1,4 @@
-import { canSleep, SLEEP_IDLE_MINUTES, suggestSleepGroups } from '../lib/memory';
+import { canSleep, suggestSleepGroups } from '../lib/memory';
 import { button, el, field } from '../lib/ui';
 import type { SleepAction, Tab, WindowState } from '../lib/types';
 
@@ -76,12 +76,8 @@ export function memoryPanel(perform: (command: SleepAction) => Promise<void>) {
     count.textContent = `This window · ${eligible.length} available · ${next.tabs.filter(tab => tab.discarded).length} sleeping`;
     const now = Date.now();
     const recommended = suggestSleepGroups(next.tabs, next.groups, now).slice(0, 3);
+    suggestions.hidden = !recommended.length;
     suggestions.replaceChildren(el('strong', 'Suggested groups'));
-    if (!next.groups.length) {
-      suggestions.append(el('small', 'Create a tab group to get sleep suggestions.', 'muted'));
-    } else if (!recommended.length) {
-      suggestions.append(el('small', `Suggestions appear when all loaded tabs in a group can sleep and were last used at least ${SLEEP_IDLE_MINUTES} minutes ago.`, 'muted'));
-    }
     for (const group of recommended) {
       const title = group.title || 'Unnamed group';
       const row = el('div', undefined, 'memory-suggestion');
@@ -109,8 +105,8 @@ export function memoryPanel(perform: (command: SleepAction) => Promise<void>) {
     el('small', 'For RAM and CPU readings, open your browser’s Task Manager with Shift+Esc.', 'muted'), search, list,
     button('Sleep selected tabs', () => perform({ type: 'sleep', scope: 'selected', tabIds: [...chosen] })));
   const body = el('div', undefined, 'stack');
-  body.append(el('p', 'Unload pages to free memory. Tabs stay in place and reload when opened. Unsaved entries or page state may be lost.'),
-    el('p', 'Active, pinned, audio-playing, and browser-protected tabs are skipped.', 'muted'),
+  body.append(el('p', 'Tabs stay open and reload when selected. Save unfinished work before putting pages to sleep.'),
+    el('small', 'Active, pinned, audio-playing and protected tabs stay awake.'),
     count,
     button('Sleep inactive tabs in this window', () => perform({ type: 'sleep', scope: 'inactive' })),
     button('Sleep tabs across all windows', () => perform({ type: 'sleep', scope: 'all-windows' })),

@@ -25,7 +25,7 @@ async function fetchHelper(path: string, headers: Record<string, string>, method
       method, headers,
       credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(35_000),
     });
-  } catch { throw new Error('Open Start ChatGPT helper.cmd in the Tab Sorter folder, keep it open, then try again.'); }
+  } catch { throw new Error('The ChatGPT connection is offline. Run Start ChatGPT helper.cmd once to enable automatic startup, then try again.'); }
 }
 
 async function readHelper<T>(response: Response): Promise<T> {

@@ -66,6 +66,7 @@ it('requires pairing and a verified OAuth callback, then streams grouping throug
   }
   try {
     expect((await globalThis.fetch(origin + '/status')).status).toBe(403);
+    expect(await (await globalThis.fetch(origin + '/health')).json()).toEqual({ service: 'tab-sorter-chatgpt' });
     expect((await request('/status', { headers: { Origin: 'https://example.com' } })).status).toBe(403);
     const browser = 'chrome-extension://' + 'a'.repeat(32);
     const setup = { 'X-Tab-Sorter-Setup': '1', Origin: browser };

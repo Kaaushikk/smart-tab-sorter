@@ -4,6 +4,13 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Changed in v0.3.0
+
+- Simplify the popup around **Organize tabs**, a compact grouping preview, and **Free memory**.
+- Keep on-device previews available when AI is disconnected or reaches a usage limit.
+- Connect ChatGPT through a small sign-in window. Keep instruction, history, and advanced settings under **More options**.
+- On Windows, **Start ChatGPT helper.cmd** now enables a hidden helper task at sign-in, with automatic restart after failures.
+
 ### Fixed in v0.2.14
 
 - Show the actual ChatGPT usage-limit message when an error arrives inside the response stream.
