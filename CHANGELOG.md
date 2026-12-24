@@ -4,6 +4,11 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Added in v0.4.2
+
+- Load sleeping pages of a selected group in the current window for a manual before/after memory experiment. Keep already loaded pages, tab positions, and groups intact.
+- Show total and sleeping tab counts in the group chooser and explain the measurement steps.
+
 ### Fixed in v0.4.1
 
 - Recheck each unloaded tab against fresh browser state before counting it as asleep. Report pages that immediately wake again.

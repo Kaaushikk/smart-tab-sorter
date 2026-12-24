@@ -35,7 +35,7 @@ const refinement = el('div', undefined, 'stack'); refinement.hidden = true;
 const toolbar = el('div', undefined, 'toolbar row');
 toolbar.hidden = true;
 const memory = memoryPanel(command => run(async () => {
-  const result = await send<MemoryResult>({ ...command, windowId });
+  const result = await send<Pick<MemoryResult, 'message'>>({ ...command, windowId });
   showSleep(result.message);
   try {
     await reload();
@@ -44,7 +44,7 @@ const memory = memoryPanel(command => run(async () => {
   }
 }, {
   report: showSleep,
-  workingMessage: command.scope === 'all-windows' ? 'Putting tabs to sleep across all windows…' : 'Putting tabs to sleep…',
+  workingMessage: command.type === 'wakeGroup' ? 'Starting pages in this group…' : command.scope === 'all-windows' ? 'Putting tabs to sleep across all windows…' : 'Putting tabs to sleep…',
 }));
 
 async function send<T>(command: Command): Promise<T> {

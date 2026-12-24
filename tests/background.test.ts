@@ -96,6 +96,34 @@ it('unloads only the selected group and rechecks membership immediately before u
   expect(mock.api.tabs.discard).toHaveBeenCalledExactlyOnceWith(1);
 });
 
+it('loads only sleeping pages of the chosen group in the requested window, then sleeps them again', async () => {
+  mock.setTabs([
+    tab(1, undefined, { groupId: 10, discarded: true }),
+    tab(2, undefined, { groupId: 10, active: true }),
+    tab(3, undefined, { groupId: 20, discarded: true }),
+    tab(50, undefined, { windowId: 2, groupId: 30, discarded: true }),
+  ]);
+  mock.setGroups([10, 20, 30].map(id => ({ id, title: String(id), color: 'blue', collapsed: true })));
+  const before = structuredClone(mock.tabs);
+  expect(await send({ type: 'wakeGroup', scope: 'group', groupId: 10, windowId: 1 })).toMatchObject({ message: expect.stringContaining('Started loading 1 pages in this group · 1 already loaded') });
+  expect(mock.api.tabs.reload.mock.calls).toEqual([[1]]);
+  expect(mock.tabs).toEqual(before.map(t => t.id === 1 ? { ...t, discarded: false } : t));
+  expect(mock.api.windows.getAll).not.toHaveBeenCalled();
+  await expect(send({ type: 'wakeGroup', scope: 'group', groupId: 30, windowId: 1 })).rejects.toThrow('no longer in this window');
+  expect(await send({ type: 'sleep', scope: 'group', groupId: 10, windowId: 1 })).toMatchObject({ discarded: 1, skipped: 1 });
+  expect(mock.tabs).toEqual(before);
+});
+
+it('does not load pages that moved, navigated, or left the selected group', async () => {
+  mock.setTabs([1, 2, 3, 4].map(id => tab(id, undefined, { groupId: 10, discarded: true })));
+  mock.setGroups([{ id: 10, title: 'Test', color: 'blue', collapsed: false }]);
+  mock.api.tabs.get.mockImplementation(async id => ({ ...mock.tabs.find(t => t.id === id)!,
+    ...(id === 1 ? { windowId: 2 } : id === 2 ? { groupId: -1 } : id === 3 ? { url: 'https://changed.example' } : {}),
+  }));
+  await send({ type: 'wakeGroup', scope: 'group', groupId: 10, windowId: 1 });
+  expect(mock.api.tabs.reload.mock.calls).toEqual([[4]]);
+});
+
 it('confirms sleeping state after unloading and reports tabs that immediately wake again', async () => {
   mock.api.tabs.discard.mockImplementation(async id => {
     const current = mock.tabs.find(tab => tab.id === id)!;

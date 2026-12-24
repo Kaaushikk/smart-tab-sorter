@@ -1,6 +1,6 @@
 import { canSleep, suggestSleepGroups } from '../lib/memory';
 import { button, el, field } from '../lib/ui';
-import type { SleepAction, Tab, WindowState } from '../lib/types';
+import type { SleepAction, WakeAction, Tab, WindowState } from '../lib/types';
 
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: 'always' });
 
@@ -24,7 +24,7 @@ function tabStatus(tab: Tab, now: number): string {
   return ['Loaded', ...details].join(' · ');
 }
 
-export function memoryPanel(perform: (command: SleepAction) => Promise<void>) {
+export function memoryPanel(perform: (command: SleepAction | WakeAction) => Promise<void>) {
   const panel = el('details', undefined, 'memory-panel');
   const summary = el('summary', 'Free memory');
   const count = el('p', '', 'muted');
@@ -90,7 +90,8 @@ export function memoryPanel(perform: (command: SleepAction) => Promise<void>) {
     }
     groups.replaceChildren();
     for (const group of next.groups) {
-      const option = el('option', `${group.title || 'Unnamed group'} · ${eligible.filter(tab => tab.groupId === group.id).length} available`);
+      const members = next.tabs.filter(tab => tab.groupId === group.id);
+      const option = el('option', `${group.title || 'Unnamed group'} · ${members.length} tabs · ${members.filter(tab => tab.discarded).length} sleeping`);
       option.value = String(group.id); groups.append(option);
     }
     if (next.groups.some(group => String(group.id) === selectedGroup)) groups.value = selectedGroup;
@@ -100,7 +101,10 @@ export function memoryPanel(perform: (command: SleepAction) => Promise<void>) {
   panel.addEventListener('toggle', () => { if (state) update(state); });
   individual.addEventListener('toggle', renderTabs);
   search.addEventListener('input', renderTabs);
-  groupControls.append(field('Choose a group', groups), button('Sleep this group', () => perform({ type: 'sleep', scope: 'group', groupId: Number(groups.value) })));
+  groupControls.append(field('Choose a group in this window', groups),
+    button('Load this group', () => perform({ type: 'wakeGroup', scope: 'group', groupId: Number(groups.value) })),
+    button('Sleep this group', () => perform({ type: 'sleep', scope: 'group', groupId: Number(groups.value) })),
+    el('small', 'Memory experiment: load a small group, wait for its pages to finish loading and record browser memory. Sleep the same group, wait, then measure again. Selecting a sleeping tab wakes it up.', 'muted'));
   individual.append(el('summary', 'Choose individual tabs'),
     el('small', 'For RAM and CPU readings, open your browser’s Task Manager with Shift+Esc.', 'muted'), search, list,
     button('Sleep selected tabs', () => perform({ type: 'sleep', scope: 'selected', tabIds: [...chosen] })));

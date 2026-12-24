@@ -20,6 +20,7 @@ export function browserMock(initial: Tab[] = [], initialGroups: Group[] = []) {
       onRemoved:{addListener:vi.fn()},
     },
     tabs:{
+      reload:vi.fn(async (id:number) => {const t=tabs.find(t=>t.id===id);if(!t)throw new Error('No such tab');t.discarded=false;}),
       get:vi.fn(async (id:number) => {const t=tabs.find(t=>t.id===id);if(!t)throw new Error('No such tab');return structuredClone(t);}),
       discard:vi.fn(async (id:number) => {const t=tabs.find(t=>t.id===id);if(!t||t.active||t.discarded)return undefined;t.discarded=true;return structuredClone(t);}),
       query:vi.fn(async (q:{windowId:number}) => {if(!Number.isInteger(q.windowId)) throw new Error('Unscoped tab read'); return structuredClone(tabs.filter(t=>t.windowId===q.windowId));}),

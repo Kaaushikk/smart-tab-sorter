@@ -1,5 +1,25 @@
 import { readWindow } from './browser';
-import type { Group, MemoryCommand, MemoryResult, Tab } from './types';
+import type { Group, MemoryCommand, MemoryResult, Tab, WakeAction } from './types';
+
+export async function wakeGroup(command: WakeAction & { windowId: number }): Promise<{ message: string }> {
+  const { tabs, groups } = await readWindow(command.windowId);
+  if (!groups.some(group => group.id === command.groupId)) throw new Error('That group is no longer in this window.');
+  const target = tabs.filter(tab => tab.groupId === command.groupId);
+  let started = 0, alreadyLoaded = 0;
+  for (const before of target) {
+    try {
+      const current = await chrome.tabs.get(before.id);
+      if (current.windowId !== command.windowId || current.groupId !== command.groupId || current.url !== before.url || current.incognito) continue;
+      if (!current.discarded) { alreadyLoaded++; continue; }
+      if (!/^https?:\/\//i.test(current.url ?? '')) continue;
+      await chrome.tabs.reload(before.id);
+      started++;
+    } catch {
+      // A page can close or move while loading the group.
+    }
+  }
+  return { message: `Started loading ${started} pages in this group · ${alreadyLoaded} already loaded · ${target.length - started - alreadyLoaded} unavailable. Wait for pages to finish loading, then record the browser's memory usage. Tabs keep their positions.` };
+}
 
 type SleepState = Partial<Pick<chrome.tabs.Tab, 'active' | 'pinned' | 'audible' | 'discarded' | 'autoDiscardable' | 'incognito' | 'url'>>;
 export const SLEEP_IDLE_MINUTES = 30;

@@ -23,6 +23,7 @@ export interface Snapshot {
 export interface WindowState { windowId: number; tabs: Tab[]; groups: Group[]; strategies: Strategy[]; snapshots: Snapshot[]; settings: Omit<Settings, 'apiKey' | 'chatgptKey'>; notice?: string }
 export interface Result { restored: number; skipped: number; message: string }
 export interface MemoryResult { discarded: number; skipped: number; message: string }
+export type WakeAction = { type: 'wakeGroup'; scope: 'group'; groupId: number };
 export type SleepAction =
   | { type: 'sleep'; scope: 'selected'; tabIds: number[] }
   | { type: 'sleep'; scope: 'group'; groupId: number; onlyIdle?: true }
@@ -41,6 +42,7 @@ export type Command =
   | { type: 'load'; windowId: number }
   | AiCommand
   | MemoryCommand
+  | (WakeAction & { windowId: number })
   | { type: 'aiStatus'; windowId: number }
   | { type: 'cancelAi'; windowId: number; requestId: string }
   | { type: 'ungroupAll'; windowId: number }
