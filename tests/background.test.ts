@@ -23,7 +23,7 @@ function suggestionOutput(): string {
 }
 it('loads two local strategies without returning the API key or other-window tabs',async()=>{
   mock.local.settings={...DEFAULTS,apiKey:'not-a-real-key'};
-  const s=await send<WindowState>({type:'load',windowId:1});expect(s.strategies.map(x=>x.id)).toEqual(['website','content-type']);expect(s.tabs).toHaveLength(3);expect(s.settings).not.toHaveProperty('apiKey');expect(JSON.stringify(s)).not.toContain('private.example');
+  const s=await send<WindowState>({type:'load',windowId:1});expect(s.strategies.map(x=>x.id)).toEqual(['local-topic','website','content-type']);expect(s.tabs).toHaveLength(3);expect(s.settings).not.toHaveProperty('apiKey');expect(JSON.stringify(s)).not.toContain('private.example');
 });
 
 it('unloads eligible inactive tabs through the command handler while preserving groups and protected tabs', async () => {
@@ -152,8 +152,8 @@ it('rejects AI plan IDs that are now excluded',async()=>{
 });
 it('drops AI preview plans when their tabs have changed',async()=>{
   const s=await send<WindowState>({type:'load',windowId:1});mock.session['preview:1']={tabs:structuredClone(s.tabs),strategies:[{...s.strategies[0],id:'ai:topic'}]};
-  expect((await send<WindowState>({type:'load',windowId:1})).strategies).toHaveLength(3);
-  mock.tabs[0].url='https://changed.example';expect((await send<WindowState>({type:'load',windowId:1})).strategies).toHaveLength(2);
+  expect((await send<WindowState>({type:'load',windowId:1})).strategies).toHaveLength(4);
+  mock.tabs[0].url='https://changed.example';expect((await send<WindowState>({type:'load',windowId:1})).strategies).toHaveLength(3);
 });
 it('does not accept messages from a website',()=>{expect(listener({type:'load',windowId:1},{id:'other',url:'https://malicious.example'},()=>{})).toBe(false);expect(mock.api.tabs.query).not.toHaveBeenCalled();});
 it('returns streamed suggestions through the background without grouping any tabs',async()=>{

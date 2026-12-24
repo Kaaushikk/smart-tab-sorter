@@ -4,6 +4,11 @@ This project follows semantic versioning. Before 1.0.0, behavior and storage for
 
 ## [Unreleased]
 
+### Added in v0.4.0
+
+- Group tabs locally by topic using title and URL-path keywords, plus repeated subjects discovered in titles.
+- Make **Organize tabs** local by default. **Ask AI for more ideas** runs only when chosen.
+
 ### Changed in v0.3.0
 
 - Simplify the popup around **Organize tabs**, a compact grouping preview, and **Free memory**.

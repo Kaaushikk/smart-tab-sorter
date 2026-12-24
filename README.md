@@ -2,7 +2,7 @@
 
 Organize one browser window into native tab groups. Choose a local strategy, ask your own AI provider for ideas, or describe the groups you want in plain English. Preview every plan before applying it.
 
-**Status:** v0.3.0 personal trial build. Lint, automated tests, and the production build are checked. Manual Chrome/Brave certification and live provider verification are tracked in [compatibility](#browser-compatibility) and [manual tests](docs/MANUAL_TESTS.md).
+**Status:** v0.4.0 personal trial build. Lint, automated tests, and the production build are checked. Manual Chrome/Brave certification and live provider verification are tracked in [compatibility](#browser-compatibility) and [manual tests](docs/MANUAL_TESTS.md).
 
 <!-- Demo GIF placeholder: replace with docs/assets/demo.gif after recording synthetic test tabs. -->
 **Demo GIF:** coming after browser validation. Do not record personal tabs or API keys.
@@ -46,7 +46,7 @@ After rebuilding, click Reload on the extension's card and reopen the popup. Do 
 
 ## Use it
 
-Choose **Organize tabs** to see grouping previews. On-device groupings appear immediately. A saved AI provider adds suggestions when available. Review the selected plan and choose **Apply grouping**. **More options** contains custom instructions, history, and advanced settings.
+Choose **Organize tabs** for immediate on-device topic, website, and content-type previews. Topic grouping scores title and URL-path keywords and discovers repeated subjects in titles. It works across websites, including different topics on the same video site. Ambiguous or unfamiliar titles may be grouped under **Other**. Review the selected plan and choose **Apply grouping**. **Ask AI for more ideas** uses your saved provider only when clicked. **More options** contains custom instructions, history, and advanced settings.
 
 Open **Free memory** to unload selected tabs, a group, or eligible inactive tabs in the current window. Tabs stay in the tab strip and reload when activated. Active, pinned, audible, already-discarded, browser-internal, and browser-protected tabs are skipped. Unloading can lose unsaved page state, so save work first.
 

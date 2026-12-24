@@ -1,4 +1,5 @@
 import { COLORS, type ContentType, type Plan, type PlanGroup, type Settings, type Strategy, type Tab } from './types';
+import { topicNames } from './topics';
 
 const labels: Record<ContentType, string> = { video: 'Videos', article: 'Articles', docs: 'Documents', code: 'Code', social: 'Social', shopping: 'Shopping', search: 'Search', other: 'Other' };
 export function contentType(tab: Pick<Tab, 'hostname' | 'url'>): ContentType {
@@ -30,7 +31,9 @@ function grouped(tabs: Tab[], key: (tab: Tab) => string): PlanGroup[] {
 }
 export function localStrategies(tabs: Tab[], settings: Settings): Strategy[] {
   const target = eligible(tabs, settings);
+  const topics = topicNames(target);
   return [
+    { id: 'local-topic', label: 'By topic', description: 'Related subjects · on device', groups: grouped(target, t => topics.get(t.id) ?? 'Other') },
     { id: 'website', label: 'By website', description: 'Keep each website together · on device', groups: grouped(target, t => websiteKey(t.hostname, settings.mergeSubdomains)) },
     { id: 'content-type', label: 'By content type', description: 'Videos, documents, code, and more · on device', groups: grouped(target, t => labels[contentType(t)]) },
   ];

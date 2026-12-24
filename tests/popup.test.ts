@@ -111,6 +111,8 @@ it('shows returned AI groupings below the suggest button and above local strateg
   const localIndex = elements.findIndex(node => node.tag === 'section' && node.text.startsWith('On-device groupingsBy website'));
   expect(elements[resultsIndex].hidden).toBe(true);
   elements[buttonIndex].click();
+  expect(sendMessage.mock.calls.some(([command]) => command.type === 'suggest')).toBe(false);
+  root.elements.find(node => node.tag === 'button' && node.text === 'Ask AI for more ideas')!.click();
   await vi.waitFor(() => expect(elements[resultsIndex].text).toContain('By topic'));
   expect(elements[resultsIndex].text).toContain('Reading (1)');
   expect(elements[resultsIndex].hidden).toBe(false);
@@ -139,6 +141,8 @@ it.each([
   await vi.waitFor(() => expect(root.text).toContain('0 tabs in this window'));
   const organize = root.elements.find(node => node.tag === 'button' && node.text === 'Organize tabs')!;
   organize.click();
+  expect(sendMessage.mock.calls.some(([command]) => command.type === 'suggest')).toBe(false);
+  root.elements.find(node => node.tag === 'button' && node.text === 'Ask AI for more ideas')!.click();
   await vi.waitFor(() => expect(root.text).toContain('On-device groupings are available below.'));
   const results = root.elements.find(node => node.tag === 'section' && node.text.includes('On-device groupings'))!;
   expect(results.hidden).toBe(false);

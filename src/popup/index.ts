@@ -28,6 +28,8 @@ const scope = el('div', 'Current window', 'scope');
 const providerHint = el('div', undefined, 'row connection-hint');
 const connect = button('Connect ChatGPT', connectChatGPT, 'text-button');
 const suggestButton = button('Organize tabs', organize, 'primary wide');
+const enhance = button('Ask AI for more ideas', () => runAi({ type: 'suggest', windowId }), 'wide');
+enhance.hidden = true;
 const apply = button('Apply grouping', () => run(async () => { if (!selected) return; const result = await send<{message:string}>({ type: 'apply', windowId, strategy: selected }); selected = undefined; show(result.message); await reload(); }), 'primary');
 const refinement = el('div', undefined, 'stack'); refinement.hidden = true;
 const toolbar = el('div', undefined, 'toolbar row');
@@ -56,13 +58,10 @@ async function connectChatGPT(): Promise<void> {
 async function organize(): Promise<void> {
   if (busy) return;
   resultsVisible = true;
-  selected = state.strategies.find(plan => plan.groups.length > 1) ?? state.strategies.find(plan => plan.groups.length);
+  selected = state.strategies.find(plan => plan.id === 'local-topic' && plan.groups.length)
+    ?? state.strategies.find(plan => plan.groups.length);
   renderStrategies();
-  if (state.settings.provider === 'none') {
-    show(selected ? 'Review the groups, then apply.' : 'No tabs are available to group.');
-    return;
-  }
-  await runAi({ type: 'suggest', windowId });
+  show(selected ? 'Review the groups, then apply.' : 'No tabs are available to group.');
 }
 function show(message: string, error = false, target = status): void {
   target.hidden = false;
@@ -203,6 +202,7 @@ function renderStrategies(): void {
   }
   aiSuggestions.hidden = !aiCards.childElementCount;
   results.hidden = !resultsVisible;
+  enhance.hidden = state.settings.provider === 'none';
   toolbar.hidden = !selected;
   refinement.hidden = !selected; locks();
 }
@@ -269,7 +269,7 @@ async function init(): Promise<void> {
   toolbar.append(button('Cancel', () => { selected = undefined; renderStrategies(); status.hidden = true; }), apply);
   const localStrategies = el('section');
   localStrategies.append(el('h2', 'On-device groupings'), localCards);
-  results.append(aiSuggestions, localStrategies);
+  results.append(aiSuggestions, localStrategies, enhance);
   more.append(customBox, history, tools, button('Advanced settings', () => chrome.runtime.openOptionsPage()));
   root.append(header, suggestButton, providerHint, status, progressDetails, results, toolbar, memory.panel, more);
   instruction.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); void custom(); } });

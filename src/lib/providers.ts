@@ -126,7 +126,10 @@ export async function suggest(tabs: Tab[], s: Settings, control?: AiControl): Pr
 }
 export async function customPlan(tabs: Tab[], s: Settings, instruction: string, prior?: Strategy, control?: AiControl): Promise<Strategy> {
   if (!instruction.trim() || instruction.length > 2000) throw new Error('Enter an instruction of 1–2,000 characters.');
-  if (!prior && isWebsiteInstruction(instruction)) return localStrategies(tabs, s)[0];
+  if (!prior && isWebsiteInstruction(instruction)) return localStrategies(tabs, s).find(plan => plan.id === 'website')!;
+  if (!prior && /^\s*(?:(?:please\s+)?(?:group|sort|organize)(?:\s+(?:my|these|the))?(?:\s+tabs)?\s+by\s+)?(?:topics?|subjects?)[.!]?\s*$/i.test(instruction)) {
+    return localStrategies(tabs, s).find(plan => plan.id === 'local-topic')!;
+  }
   const input = aiTabs(eligible(tabs, s), s), provider = createProvider(s);
   if (!input.length) throw new Error('No tabs are eligible to send to AI.');
   let plan: Plan = { groups: [] };

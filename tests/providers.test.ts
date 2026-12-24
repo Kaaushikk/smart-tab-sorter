@@ -8,6 +8,11 @@ describe('provider validation',()=>{
   it('retries malformed JSON once',async()=>{const complete=vi.fn().mockResolvedValueOnce('invalid').mockResolvedValueOnce('{"groups":[{"name":"One","color":"blue","tabIds":[1]}]}');await expect(validatedCall({complete},'',{},x=>validatePlan(x,new Set([1])))).resolves.toMatchObject({groups:[{tabIds:[1]}]});expect(complete).toHaveBeenCalledTimes(2);});
   it('stops after two invalid responses',async()=>{const complete=vi.fn().mockResolvedValue('oops');await expect(validatedCall({complete},'',{},x=>validatePlan(x,new Set()))).rejects.toThrow(/twice/);expect(complete).toHaveBeenCalledTimes(2);});
   it('takes website instructions locally with no AI configuration',async()=>{vi.stubGlobal('fetch',vi.fn());expect((await customPlan([tab(1)],DEFAULTS,'group by website')).id).toBe('website');expect(fetch).not.toHaveBeenCalled();});
+  it('takes topic instructions locally with no AI configuration', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    expect((await customPlan([tab(1)], DEFAULTS, 'group my tabs by topic')).id).toBe('local-topic');
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it.each(['anthropic','openai','ollama'] as const)('formats %s requests and never follows redirects',async kind=>{
     const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify(kind==='anthropic'?{content:[{type:'text',text:'{"groups":[]}'}]}:kind==='ollama'?{message:{content:'{"groups":[]}'}}:{choices:[{message:{content:'{"groups":[]}'}}]})));
     vi.stubGlobal('fetch',fetchMock);
